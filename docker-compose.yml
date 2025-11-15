@@ -1,0 +1,8 @@
+version: "3.8"
+
+services:
+  grpc-server:
+    build: .
+    container_name: grpc-streaming-server
+    ports:
+      - "9090:9090"

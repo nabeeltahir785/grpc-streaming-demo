@@ -5,7 +5,7 @@ package streaming;
 option java_package = "com.example.grpc.proto";
 option java_multiple_files = true;
 
-// ----- Server Streaming -----
+// Server Streaming
 message NumberRequest {
   int32 start = 1;
   int32 end = 2;

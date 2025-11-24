@@ -15,7 +15,6 @@ public class ChatServiceImpl extends ChatServiceGrpc.ChatServiceImplBase {
                 String incoming = value.getMessage();
                 System.out.println("Received from client: " + incoming);
 
-                // Simple echo with prefix
                 ChatMessage reply = ChatMessage.newBuilder()
                         .setMessage("Server: " + incoming)
                         .build();

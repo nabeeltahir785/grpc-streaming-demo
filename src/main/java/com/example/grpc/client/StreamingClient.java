@@ -25,9 +25,9 @@ public class StreamingClient {
         }
     }
 
-    // ---------- Server Streaming ----------
+    // Server Streaming
     private static void callServerStreaming(ManagedChannel channel) {
-        System.out.println("=== Server Streaming: GenerateNumbers(1..5) ===");
+        System.out.println("Server Streaming: GenerateNumbers(1..5)");
         ServerStreamingServiceGrpc.ServerStreamingServiceBlockingStub stub =
                 ServerStreamingServiceGrpc.newBlockingStub(channel);
 
@@ -42,9 +42,9 @@ public class StreamingClient {
         System.out.println();
     }
 
-    // ---------- Client Streaming ----------
+    // Client Streaming
     private static void callClientStreaming(ManagedChannel channel) throws InterruptedException {
-        System.out.println("=== Client Streaming: ComputeAverage ===");
+        System.out.println("Client Streaming: ComputeAverage");
         ClientStreamingServiceGrpc.ClientStreamingServiceStub asyncStub =
                 ClientStreamingServiceGrpc.newStub(channel);
 
@@ -70,7 +70,6 @@ public class StreamingClient {
                     }
                 });
 
-        // Send multiple numbers
         double[] nums = {10, 20, 30, 40};
         for (double n : nums) {
             System.out.println("Sending: " + n);
@@ -83,9 +82,9 @@ public class StreamingClient {
         System.out.println();
     }
 
-    // ---------- Bi-directional Streaming ----------
+    // Bi-directional Streaming
     private static void callBiDiStreaming(ManagedChannel channel) throws InterruptedException {
-        System.out.println("=== BiDi Streaming: Chat ===");
+        System.out.println("BiDi Streaming: Chat");
         ChatServiceGrpc.ChatServiceStub asyncStub = ChatServiceGrpc.newStub(channel);
 
         CountDownLatch latch = new CountDownLatch(1);
@@ -111,10 +110,10 @@ public class StreamingClient {
                 });
 
         String[] messages = {
-                "Assalamualaikum from client 👋",
+                "Assalamualaikum from client",
                 "How are you, gRPC server?",
                 "Testing bi-directional streaming",
-                "Khuda Hafiz!"
+                "Khuda Hafiz"
         };
 
         for (String m : messages) {

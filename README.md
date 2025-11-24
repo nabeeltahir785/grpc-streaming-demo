@@ -6,20 +6,9 @@ This project demonstrates all 4 gRPC communication modes:
 - Client Streaming
 - Bi-Directional Streaming
 
-It includes complete server, client, proto, Dockerfile, and docker-compose setup.
+It includes complete server, client, proto, Dockerfile and docker-compose setup.
 
----
 
-## Project Structure
-```
-src/
-├── main/proto/streaming.proto
-├── main/java/com/example/grpc/server   → gRPC server code
-└── main/java/com/example/grpc/client   → gRPC client code
-Dockerfile
-docker-compose.yml
-pom.xml
-```
 
 
 ## Why Do We Need a gRPC Client & Server?
@@ -84,9 +73,9 @@ mvn exec:java -Dexec.mainClass="com.example.grpc.client.StreamingClient"
 
 ### Contains RPC definitions for:
 
-* GenerateNumbers → Server Streaming
-* ComputeAverage → Client Streaming
-* Chat → BiDi Streaming
+* GenerateNumbers  Server Streaming
+* ComputeAverage  Client Streaming
+* Chat Bi directional Streaming
 
 ## Summary
 

@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+package benchmark;
+
+option java_package = "com.example.grpc.proto";
+option java_multiple_files = true;
+
+// ─────────────────────────────────────────────────
+// Benchmark Messages (existing)
+// ─────────────────────────────────────────────────
+
+message DataRequest {
+  string request_id = 1;
+  int32 num_items = 2;
+  string payload = 3;
+}
+
+message DataResponse {
+  string request_id = 1;
+  int32 items_processed = 2;
+  string payload = 3;
+}
+
+message DataChunk {
+  int32 chunk_id = 1;
+  bytes data = 2;
+  int64 timestamp = 3;
+}
+
+// ─────────────────────────────────────────────────
+// Pipeline Messages (new — IoT Sensor Events)
+// ─────────────────────────────────────────────────
+
+message SensorEvent {
+  string event_id = 1;
+  string source = 2;       // "grpc" or "rest"
+  string sensor_id = 3;
+  double temperature = 4;
+  double humidity = 5;
+  int64 timestamp = 6;
+}
+
+message PipelineResponse {
+  int32 events_received = 1;
+  string status = 2;
+}
+
+// ─────────────────────────────────────────────────
+// Service — all 4 gRPC patterns + Pipeline streaming
+// ─────────────────────────────────────────────────
+
+service BenchmarkService {
+
+  // 1) Unary: Simple request-response
+  rpc Unary(DataRequest) returns (DataResponse);
+
+  // 2) Server Streaming: Server sends stream of data chunks
+  rpc ServerStream(DataRequest) returns (stream DataChunk);
+
+  // 3) Client Streaming: Client uploads chunks, server returns summary
+  rpc ClientStream(stream DataChunk) returns (DataResponse);
+
+  // 4) Bidirectional Streaming: Real-time exchange
+  rpc BiDirectionalStream(stream DataChunk) returns (stream DataChunk);
+
+  // 5) Pipeline: Client streams sensor events → gRPC server → Kafka
+  rpc StreamEvents(stream SensorEvent) returns (PipelineResponse);
+}

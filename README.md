@@ -1,87 +1,131 @@
-# gRPC Streaming Demo (Java)
+# gRPC vs REST — Performance Benchmark + Streaming Pipeline Demo
 
-This project demonstrates all 4 gRPC communication modes:
-- Unary
-- Server Streaming
-- Client Streaming
-- Bi-Directional Streaming
+A Java project demonstrating all **4 gRPC communication patterns** side-by-side with **REST/JSON equivalents**, including:
+- A **benchmarking suite** that proves gRPC's serialization efficiency
+- A **full streaming data pipeline**: gRPC/REST → Kafka → Flink → Cassandra
 
-It includes complete server, client, proto, Dockerfile and docker-compose setup.
+## Architecture
 
+```
+┌──────────────┐    ┌─────────────────┐    ┌────────────┐    ┌────────────┐    ┌───────────┐
+│  Pipeline    │    │  gRPC Server    │    │            │    │            │    │           │
+│  Client      │───→│  + Kafka Prod   │───→│   Kafka    │───→│   Flink    │───→│ Cassandra │
+│  (gRPC       │    │  :9090          │    │  "events-  │    │   Job      │    │  "events" │
+│   stream)    │    │                 │    │   grpc"    │    │  (enrich   │    │   table   │
+└──────────────┘    └─────────────────┘    │            │    │   + sink)  │    │           │
+                                           │            │    │            │    │           │
+┌──────────────┐    ┌─────────────────┐    │            │    │            │    │           │
+│  Pipeline    │    │  REST Server    │    │  "events-  │    │            │    │           │
+│  Client      │───→│  + Kafka Prod   │───→│   rest"    │───→│            │───→│           │
+│  (HTTP/JSON) │    │  :8080          │    │            │    │            │    │           │
+└──────────────┘    └─────────────────┘    └────────────┘    └────────────┘    └───────────┘
+                                            :9092             embedded          :9042
+```
 
+## Features
 
+### Benchmark Mode (no infrastructure needed)
+Compares gRPC vs REST across 4 communication patterns:
+| # | Pattern | gRPC RPC | REST Equivalent |
+|---|---------|----------|-----------------|
+| 1 | **Unary** | `rpc Unary(DataRequest) returns (DataResponse)` | `POST /api/benchmark/unary` |
+| 2 | **Server Streaming** | `rpc ServerStream(DataRequest) returns (stream DataChunk)` | `GET /api/benchmark/server-stream` |
+| 3 | **Client Streaming** | `rpc ClientStream(stream DataChunk) returns (DataResponse)` | `POST /api/benchmark/client-stream` |
+| 4 | **Bidirectional** | `rpc BiDirectionalStream(stream DataChunk) returns (stream DataChunk)` | `POST /api/benchmark/bidi-stream` |
 
-## Why Do We Need a gRPC Client & Server?
+### Pipeline Mode (requires Docker)
+Full streaming pipeline with IoT sensor telemetry:
+| # | Component | Technology | Purpose |
+|---|-----------|-----------|---------|
+| 1 | **Ingestion (gRPC)** | gRPC Client Streaming | Streams `SensorEvent` via `StreamEvents` RPC |
+| 2 | **Ingestion (REST)** | Spring Boot + Jackson | `POST /api/pipeline/ingest` batch endpoint |
+| 3 | **Message Queue** | Apache Kafka (KRaft) | Topics: `events-grpc`, `events-rest` |
+| 4 | **Processing** | Apache Flink (embedded) | Enrichment + anomaly detection (temp > 50°C) |
+| 5 | **Storage** | Apache Cassandra | `pipeline.sensor_events` table |
 
-### gRPC Server
-- Defines RPC methods in `.proto`.
-- Implements those methods.
-- Waits for requests.
-- Acts as the backend service.
+## Prerequisites
 
-### gRPC Client
-- Uses generated stubs to call server methods.
-- Doesn't know server internals.
-- Simply calls remote functions.
+- Java 17+
+- Maven 3.8+
+- Docker & Docker Compose (for pipeline mode)
 
-**Server = provides functions  
-Client = calls those functions**
+## Quick Start — Benchmark Mode
 
----
-
-## How to Run (Without Docker)
-
-### 1. Build project and generate proto classes
 ```bash
-mvn clean install
+# Build
+mvn clean compile
+
+# Terminal 1: gRPC Server
+mvn exec:java -Dexec.mainClass="com.example.grpc.server.GrpcServer"
+
+# Terminal 2: REST Server
+mvn exec:java -Dexec.mainClass="com.example.grpc.rest.RestServer"
+
+# Terminal 3: Run Benchmark
+mvn exec:java -Dexec.mainClass="com.example.grpc.client.BenchmarkClient"
 ```
 
-### 2. Start the gRPC Server
+## Quick Start — Pipeline Mode
 
-```
-java -jar target/grpc-streaming-demo-1.0-SNAPSHOT-jar-with-dependencies.jar
-```
+```bash
+# 1. Start infrastructure
+docker-compose up -d kafka cassandra
 
-### 3. Run the Client
+# 2. Wait for services to be healthy (~30s)
+docker-compose ps
 
-```
-mvn exec:java -Dexec.mainClass="com.example.grpc.client.StreamingClient"
+# 3. Build
+mvn clean compile
 
-```
+# 4. Initialize Cassandra schema
+mvn exec:java -Dexec.mainClass="com.example.grpc.pipeline.CassandraInit"
 
-## How to Run With Docker
+# 5. Start Flink job (Terminal 1) — runs embedded, consumes from Kafka
+mvn exec:java -Dexec.mainClass="com.example.grpc.flink.EventProcessingJob"
 
-### Start the server container
+# 6. Start gRPC Server (Terminal 2)
+mvn exec:java -Dexec.mainClass="com.example.grpc.server.GrpcServer"
 
-```
-docker compose up --build
-```
+# 7. Start REST Server (Terminal 3)
+mvn exec:java -Dexec.mainClass="com.example.grpc.rest.RestServer"
 
-`Server becomes available on localhost:9090`
-
-### Run client from host machine
-
-```
-mvn exec:java -Dexec.mainClass="com.example.grpc.client.StreamingClient"
-
+# 8. Run Pipeline Client (Terminal 4)
+mvn exec:java -Dexec.mainClass="com.example.grpc.client.PipelineClient"
 ```
 
-### Proto File
+## Data Model
 
-`Location:`
-`src/main/proto/streaming.proto`
+```
+SensorEvent {
+  event_id:    UUID
+  source:      "grpc" | "rest"
+  sensor_id:   "sensor-001"
+  temperature: 23.5
+  humidity:    65.2
+  timestamp:   epoch millis
+  processed:   false → true     (set by Flink)
+  process_ts:  0 → epoch millis (set by Flink)
+  anomaly:     false → true     (if temp > 50°C)
+}
+```
 
-### Contains RPC definitions for:
+## Main Classes
 
-* GenerateNumbers  Server Streaming
-* ComputeAverage  Client Streaming
-* Chat Bi directional Streaming
+| Class | Purpose |
+|-------|---------|
+| `GrpcServer` | gRPC server (benchmark + pipeline), port 9090 |
+| `RestServer` | Spring Boot REST server, port 8080 |
+| `BenchmarkClient` | Serde/latency/payload comparison |
+| `PipelineClient` | E2E pipeline verification |
+| `EventProcessingJob` | Flink consumer (embedded) |
+| `CassandraInit` | Schema initialization |
 
-## Summary
+## Tech Stack
 
-This project shows:
-
-* How gRPC generates Java classes from .proto
-* How server exposes RPC methods
-* How client uses stubs to call them
-* How streaming works in real-time
+- **gRPC**: 1.63.0 + Protobuf 3.25.0
+- **REST**: Spring Boot 2.7.18 + Jackson
+- **Kafka**: Confluent 7.6.0 (KRaft mode, no Zookeeper)
+- **Flink**: 1.18.1 (embedded, no cluster needed)
+- **Cassandra**: 4.1 + DataStax Driver 4.17.0
+- **Build**: Maven + protobuf-maven-plugin
+- **Java**: 17
